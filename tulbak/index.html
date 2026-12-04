@@ -77,6 +77,16 @@
   .admin-item .btn{padding:8px 12px;font-size:14px}
   .sec{margin-top:18px;font-size:15px;font-weight:800;border-bottom:2px solid var(--line);padding-bottom:4px}
   .empty{color:var(--sub);font-size:14px;padding:6px 0}
+  .fbbtn{border:0;background:#F6F1E6;border-radius:12px;padding:8px;font-weight:700;font-size:14px;color:#5B5566;cursor:pointer;font-family:inherit}
+  .fbbtn:hover{background:#EFE7D6}
+  .kinds{display:flex;gap:6px;flex-wrap:wrap}
+  .kinds .chip{font-size:14px;padding:6px 12px}
+  .fb{border-left:5px solid var(--line);background:#FBF8F1;border-radius:10px;padding:9px 12px;margin:8px 0}
+  .fb.k-좋았던{border-color:var(--green)}.fb.k-바라는{border-color:var(--yellow)}.fb.k-궁금한{border-color:var(--blue)}
+  .fb .head{font-size:12px;color:var(--sub);font-weight:700;display:flex;justify-content:space-between;gap:8px}
+  .fb .body{white-space:pre-wrap;word-break:break-word;font-size:15px;margin-top:3px}
+  .fb .del{border:0;background:none;color:#C2392B;font-weight:700;cursor:pointer;font-size:12px}
+  .hint{font-size:13px;color:var(--sub);background:#FFF7E4;border-radius:10px;padding:8px 10px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -128,6 +138,22 @@
   <div class="msg" id="t-msg"></div>
 </div></div>
 
+<!-- 사용 후기 -->
+<div class="dim" id="m-fb"><div class="modal">
+  <button class="x" onclick="closeModal()">×</button>
+  <h2 id="fb-title">💬 사용 후기</h2>
+  <p class="desc">써 보고 느낀 점을 남겨 주세요. 만든 선생님이 앱을 고칠 때 참고해요.</p>
+  <div class="kinds" id="fb-kinds"></div>
+  <label>누가 썼나요?</label>
+  <select id="fb-who"><option>선생님</option><option>학생</option><option>학부모</option><option>기타</option></select>
+  <label>내용 <small>(200자 이내)</small></label>
+  <textarea id="fb-text" maxlength="200" placeholder="예) 친구들이 만든 질문을 볼 수 있어서 좋았어요."></textarea>
+  <div class="hint">이름, 학교, 연락처 같은 개인정보는 쓰지 마세요. 알맞지 않은 글은 관리자가 지울 수 있어요.</div>
+  <div class="row"><button class="btn dark" id="fb-send" onclick="sendFb()">후기 남기기</button></div>
+  <div class="msg" id="fb-msg"></div>
+  <div class="sec">남겨진 후기</div><div id="fb-list"></div>
+</div></div>
+
 <!-- 관리자 -->
 <div class="dim" id="m-admin"><div class="modal">
   <button class="x" onclick="closeModal()">×</button>
@@ -138,7 +164,7 @@
     <div class="row"><button class="btn line" onclick="closeModal()">닫기</button><button class="btn dark" onclick="checkAdmin()">확인</button></div>
   </div>
   <div id="a-step2" style="display:none">
-    <div class="sec">제안 대기 중인 앱</div><div id="a-sug"></div>
+    <p class="desc">사용 후기는 각 앱의 「💬 사용 후기」 창에서 삭제할 수 있어요.</p><div class="sec">제안 대기 중인 앱</div><div id="a-sug"></div>
     <div class="sec">등록된 앱</div><div id="a-apps"></div>
     <div class="row"><button class="btn line" onclick="closeModal()">닫기</button></div>
   </div>
@@ -155,17 +181,17 @@ const COLORS = ["var(--red)","var(--yellow)","var(--green)","var(--blue)","var(-
 
 // 기본 앱(동화초 제작)
 const BUILTIN = [
-  {name:"질문 부루마불", url:"../burumarble.html", icon:"🎲", maker:"동화초", grades:["1","2","3","4","5","6"], types:["생생","곰곰","라면"], steps:["A"],
+  {id:"burumarble",name:"질문 부루마불", url:"../burumarble.html", icon:"🎲", maker:"동화초", grades:["1","2","3","4","5","6"], types:["생생","곰곰","라면"], steps:["A"],
    desc:"주사위를 굴려 도착한 칸의 질문 유형으로 질문을 만들어 보는 보드게임이에요."},
-  {name:"무지개 질문 돌림판", url:"../dolimpan.html", icon:"🌈", maker:"동화초", grades:["1","2","3","4","5","6"], types:["생생","곰곰","라면"], steps:["D","A"],
+  {id:"dolimpan",name:"무지개 질문 돌림판", url:"../dolimpan.html", icon:"🌈", maker:"동화초", grades:["1","2","3","4","5","6"], types:["생생","곰곰","라면"], steps:["D","A"],
    desc:"7가지 무지개 질문 돌림판을 돌려 나온 질문 유형으로 질문을 만들어요."},
-  {name:"좋은 질문 찾기", url:"../qvote.html", icon:"🗳️", maker:"동화초", grades:["3","4","5","6"], types:[], steps:["A","K"],
+  {id:"qvote",name:"좋은 질문 찾기", url:"../qvote.html", icon:"🗳️", maker:"동화초", grades:["3","4","5","6"], types:[], steps:["A","K"],
    desc:"모두의 질문을 익명으로 모아 투표하고, 함께 탐구할 좋은 질문을 골라요."},
-  {name:"질문 코치", url:"", icon:"🧑‍🏫", maker:"동화초", grades:["3","4","5","6"], types:["생생","곰곰","라면"], steps:["A"], soon:true,
+  {id:"coach",name:"질문 코치", url:"", icon:"🧑‍🏫", maker:"동화초", grades:["3","4","5","6"], types:["생생","곰곰","라면"], steps:["A"], soon:true,
    desc:"내가 만든 질문이 어떤 유형인지 알려 주고, 더 좋은 질문으로 다듬도록 도와줘요. (준비 중)"}
 ];
 
-let dbApps = {}, dbSuggest = {}, filter = "전체", teacherKey = "", adminKey = "";
+let dbApps = {}, dbSuggest = {}, dbFb = {}, fbApp = "", fbKind = "좋았던 점", filter = "전체", teacherKey = "", adminKey = "";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeUrl = u => (/^https:\/\//.test(u) || /^\.\.\/[\w\-./]+$/.test(u)) ? u : "#";
@@ -179,7 +205,7 @@ async function api(method, path, body){
 
 // ---------- 목록 ----------
 function allApps(){
-  const list = BUILTIN.map((a,i)=>({...a, _k:"b"+i}));
+  const list = BUILTIN.map(a=>({...a, _k:a.id}));
   Object.entries(dbApps||{}).sort((a,b)=>(b[1].at||0)-(a[1].at||0)).forEach(([k,a])=>list.push({...a,_k:k}));
   return list;
 }
@@ -217,11 +243,12 @@ function renderGrid(){
       </div>
       <div class="meta">${esc(gradeText(a.grades))}${a.maker?" · "+esc(a.maker):""}</div>
       <a class="go" href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">${a.soon?"준비 중":"놀이 시작 ▶"}</a>
+      <button class="fbbtn" onclick="openFb('${esc(a._k)}')">💬 사용 후기 ${Object.keys(dbFb[a._k]||{}).length||""}</button>
     </div>`).join("") : `<div class="empty" style="grid-column:1/-1;text-align:center">이 조건에 맞는 앱이 아직 없어요.</div>`;
 }
 async function load(){
-  try{ dbApps = await api("GET","tulbak/apps") || {}; document.getElementById("dbnote").textContent=""; }
-  catch(e){ dbApps = {}; }
+  try{ dbApps = await api("GET","tulbak/apps") || {}; }catch(e){ dbApps = {}; }
+  try{ dbFb = await api("GET","tulbak/feedback") || {}; }catch(e){ dbFb = {}; }
   renderGrid();
 }
 
@@ -315,6 +342,39 @@ async function removeApp(id){
   if(!confirm("이 앱을 놀이터에서 삭제할까요?")) return;
   try{ await api("PATCH","tulbak",{[`apps/${id}`]: null, [`proof/${id}`]: adminKey}); renderAdmin(); }
   catch(e){ setMsg("a-msg","삭제하지 못했어요.", true); }
+}
+
+// ---------- 사용 후기 ----------
+const FB_KINDS = ["좋았던 점","바라는 점","궁금한 점"];
+const FB_ICON = {"좋았던 점":"👍","바라는 점":"💡","궁금한 점":"❓"};
+function openFb(k){
+  fbApp = k; const a = allApps().find(x=>x._k===k) || {};
+  document.getElementById("fb-title").textContent = `💬 ${a.name||""} 사용 후기`;
+  document.getElementById("fb-text").value=""; setMsg("fb-msg","");
+  setKind(fbKind); renderFb(); openModal("fb");
+}
+function setKind(k){ fbKind=k; document.getElementById("fb-kinds").innerHTML = FB_KINDS.map(x=>`<button class="chip ${x===k?"on":""}" onclick="setKind('${x}')">${FB_ICON[x]} ${x}</button>`).join(""); }
+function renderFb(){
+  const list = Object.entries(dbFb[fbApp]||{}).sort((a,b)=>(b[1].at||0)-(a[1].at||0));
+  document.getElementById("fb-list").innerHTML = list.length ? list.map(([id,f])=>`
+    <div class="fb k-${esc((f.kind||"").split(" ")[0])}">
+      <div class="head"><span>${FB_ICON[f.kind]||"💬"} ${esc(f.kind||"")} · ${esc(f.who)} · ${f.at?new Date(f.at).toLocaleDateString("ko-KR"):""}</span>
+      ${adminKey?`<button class="del" onclick="delFb('${id}')">삭제</button>`:""}</div>
+      <div class="body">${esc(f.text)}</div></div>`).join("") : `<div class="empty">아직 후기가 없어요. 첫 후기를 남겨 주세요!</div>`;
+}
+async function sendFb(){
+  const text = document.getElementById("fb-text").value.trim();
+  if(text.length<2){ setMsg("fb-msg","내용을 2자 이상 써 주세요.", true); return; }
+  const b=document.getElementById("fb-send"); b.disabled=true;
+  try{ await api("PUT",`tulbak/feedback/${fbApp}/${rid()}`,{kind:fbKind, who:document.getElementById("fb-who").value, text, at:{".sv":"timestamp"}});
+       dbFb = await api("GET","tulbak/feedback") || {}; document.getElementById("fb-text").value=""; setMsg("fb-msg","고맙습니다! 후기가 남겨졌어요."); renderFb(); renderGrid(); }
+  catch(e){ setMsg("fb-msg","남기지 못했어요. 잠시 후 다시 시도해 주세요.", true); }
+  b.disabled=false;
+}
+async function delFb(id){
+  if(!confirm("이 후기를 삭제할까요?")) return;
+  try{ await api("PATCH","tulbak",{[`feedback/${fbApp}/${id}`]: null, [`proof/${id}`]: adminKey}); dbFb = await api("GET","tulbak/feedback") || {}; renderFb(); renderGrid(); }
+  catch(e){ setMsg("fb-msg","삭제하지 못했어요.", true); }
 }
 
 // ---------- 모달 ----------
