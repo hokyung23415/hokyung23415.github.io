@@ -46,8 +46,10 @@ textarea{min-height:64px;resize:vertical}
 .hint{font-size:13px;opacity:.75;margin-top:4px;line-height:1.45}
 .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 .err{color:#c0392b;font-size:14px;margin-top:8px;min-height:18px}
-.viewer{position:relative;width:100%;aspect-ratio:3/4;max-height:70vh;background:#eee;border-radius:12px;overflow:hidden}
+.viewer{position:relative;width:min(100%,62vh);margin:0 auto;aspect-ratio:1024/1449;background:#eee;border-radius:12px;overflow:hidden}
 .viewer iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.pagehint{text-align:center;font-size:14px;margin-top:10px;opacity:.85}
+.viewer:fullscreen{width:100%;height:100%;aspect-ratio:auto;background:#222}
 .openbig{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:40px 10px;background:#fff;border-radius:12px;border:2px dashed #ead8b6}
 .cmts{margin-top:18px}
 .cmt{background:#fff;border:1.5px solid #f0e2c6;border-radius:12px;padding:10px 12px;margin-top:8px;font-size:15px;line-height:1.5}
@@ -86,12 +88,8 @@ textarea{min-height:64px;resize:vertical}
   <input type="text" id="aAuthor" maxlength="20" placeholder="예) 이로운">
   <label>캔바 링크</label>
   <input type="text" id="aUrl" placeholder="https://www.canva.com/design/…/view">
-  <div class="hint">캔바에서 <b>공유 → 보기 전용 링크</b>를 복사해 넣어요.<br>‘편집’ 링크(주소에 edit)는 친구들이 책을 고칠 수 있어서 넣을 수 없어요.</div>
-  <label>표지 사진 (선택)</label>
-  <input type="file" id="aCover" accept="image/*" onchange="pickCover(event)">
-  <img class="preview" id="aPrev" alt="">
-  <div class="hint">표지를 캡처하거나 사진으로 찍어 올리면 책장에 표지가 보여요. 없으면 예쁜 색 표지로 꽂혀요.</div>
-  <div class="err" id="aErr"></div>
+  <div class="hint">캔바에서 <b>공유 → 더보기 → 임베드 → ‘스마트 임베드 링크’</b>를 복사해 넣어요.<br>또는 보기 링크를 열어 <b>주소창의 긴 주소</b>(canva.com/design/…/view)를 복사해도 돼요.<br>이렇게 넣으면 <b>첫 페이지가 표지로</b> 자동으로 보이고, 도서관 안에서 책장을 넘기며 읽을 수 있어요.<br>‘편집’ 링크(주소에 edit)는 친구들이 책을 고칠 수 있어서 넣을 수 없어요.</div>
+<div class="err" id="aErr"></div>
   <div class="row"><button class="btn gray" onclick="closeM('mAdd')">취소</button><button class="btn" id="aBtn" onclick="addBook()">책장에 꽂기</button></div>
 </div></div>
 
@@ -145,6 +143,11 @@ async function load(){
   }catch(e){document.getElementById('lib').innerHTML='<div class="empty">책장을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>';return}
   render();
 }
+function coverHtml(id,b){
+  const gen=`<div class="gen"><b>${esc(b.title)}</b><small>글 ${esc(b.author)}</small></div>`;
+  const src=covers[id]||coverUrl(b.url);
+  return `<div class="cover" style="background:${color(id)}" data-gen="${esc(gen)}">${src?`<img loading="lazy" src="${esc(src)}" alt="" onerror="coverFail(this)">`:gen}</div>`;
+}
 function render(){
   const q=document.getElementById('q').value.trim();
   const list=Object.entries(books).filter(([id,b])=>!q||b.title.includes(q)||b.author.includes(q)).sort((a,b)=>(a[1].at||0)-(b[1].at||0));
@@ -155,7 +158,7 @@ function render(){
   for(let i=0;i<list.length;i+=per){
     html+='<div class="shelf">'+list.slice(i,i+per).map(([id,b])=>`
       <div class="book" onclick="openBook('${id}')">
-        <div class="stand"><div class="cover" style="background:${color(id)}">${covers[id]?`<img src="${covers[id]}" alt="">`:`<div class="gen"><b>${esc(b.title)}</b><small>글 ${esc(b.author)}</small></div>`}</div></div>
+        <div class="stand">${coverHtml(id,b)}</div>
         <div class="legs"></div>
         <div class="meta"><div class="t">${esc(b.title)}</div><div class="a">글 · ${esc(b.author)}</div><span class="views">👀 조회 ${Number(views[id]||0)}</span></div>
       </div>`).join('')+'</div>';
@@ -164,20 +167,12 @@ function render(){
 }
 function openM(id){document.getElementById(id).classList.add('on')}
 function closeM(id){document.getElementById(id).classList.remove('on');if(id==='mRead'){document.getElementById('rBody').innerHTML='';cur=null}}
-function openAdd(){['aTitle','aAuthor','aUrl'].forEach(i=>document.getElementById(i).value='');document.getElementById('aCover').value='';coverData=null;document.getElementById('aPrev').style.display='none';document.getElementById('aErr').textContent='';openM('mAdd')}
-function pickCover(e){
-  const f=e.target.files[0]; if(!f) return;
-  const img=new Image(); const rd=new FileReader();
-  rd.onload=()=>{img.onload=()=>{
-    const W=300,H=424,cv=document.createElement('canvas');cv.width=W;cv.height=H;
-    const x=cv.getContext('2d'); const s=Math.max(W/img.width,H/img.height);
-    x.drawImage(img,(W-img.width*s)/2,(H-img.height*s)/2,img.width*s,img.height*s);
-    coverData=cv.toDataURL('image/jpeg',0.72);
-    const p=document.getElementById('aPrev');p.src=coverData;p.style.display='block';
-  };img.src=rd.result};
-  rd.readAsDataURL(f);
-}
+function openAdd(){['aTitle','aAuthor','aUrl'].forEach(i=>document.getElementById(i).value='');document.getElementById('aErr').textContent='';openM('mAdd')}
+function fullView(){const v=document.getElementById('viewer');if(v&&v.requestFullscreen)v.requestFullscreen().catch(()=>{});}
 function canvaOk(u){return /^https:\/\/(www\.)?canva\.(com|link)\//.test(u)}
+function design(u){const m=String(u||'').match(/^https:\/\/www\.canva\.com\/design\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)/);return m?{id:m[1],tok:m[2]}:null}
+function coverUrl(u){const d=design(u);return d?`https://www.canva.com/design/${d.id}/${d.tok}/screen`:null}
+function coverFail(img){const c=img.parentNode;c.innerHTML=c.dataset.gen}
 async function addBook(){
   const code=document.getElementById('aCode').value.trim(), title=document.getElementById('aTitle').value.trim(),
         author=document.getElementById('aAuthor').value.trim(); let url=document.getElementById('aUrl').value.trim();
@@ -186,22 +181,24 @@ async function addBook(){
   if(!title||!author) return err.textContent='책 제목과 글쓴이를 모두 써 주세요.';
   if(!canvaOk(url)) return err.textContent='캔바 링크(https://www.canva.com/…)를 넣어 주세요.';
   if(/\/edit(\?|$|\/)/.test(url)) return err.textContent='편집 링크예요. 캔바에서 공유 → 보기 전용 링크를 복사해 주세요.';
-  url=url.replace(/[?#].*$/,'');
+  const d=design(url);
+  if(d) url=`https://www.canva.com/design/${d.id}/${d.tok}/view`;
+  else if(!confirm('짧은 링크는 표지가 자동으로 나오지 않고, 책도 새 창에서 열려요.\n그래도 꽂을까요? (긴 주소나 임베드 링크를 넣으면 더 좋아요)')) return;
+  else url=url.replace(/[#].*$/,'');
   const id=rid(), btn=document.getElementById('aBtn'); btn.disabled=true;
   const patch={[`books/${id}`]:{title,author,url,at:{".sv":"timestamp"}},[`proof/${id}`]:code};
-  if(coverData) patch[`covers/${id}`]=coverData;
   try{ await api(ROOT,'PATCH',patch); closeM('mAdd'); await load(); }
   catch(e){ err.textContent = e.message==='401' ? '암호가 맞지 않아요. 선생님께 다시 확인해 주세요.' : '저장하지 못했어요. 잠시 뒤 다시 해 주세요.'; }
   btn.disabled=false;
 }
-function embedUrl(u){const m=u.match(/^https:\/\/www\.canva\.com\/design\/[^/]+\/[^/]+\/view/);return m?m[0]+'?embed':null}
+function embedUrl(u){const d=design(u);return d?`https://www.canva.com/design/${d.id}/${d.tok}/view?embed`:null}
 async function openBook(id){
   cur=id; const b=books[id];
   document.getElementById('rTitle').textContent=b.title;
   document.getElementById('rMeta').textContent='글 · '+b.author;
   document.getElementById('rOpen').href=b.url;
   const e=embedUrl(b.url);
-  document.getElementById('rBody').innerHTML = e ? `<div class="viewer"><iframe loading="lazy" src="${esc(e)}" allowfullscreen allow="fullscreen"></iframe></div>`
+  document.getElementById('rBody').innerHTML = e ? `<div class="viewer" id="viewer"><iframe src="${esc(e)}" allowfullscreen allow="fullscreen"></iframe></div><div class="pagehint">책 아래의 <b>›</b> 버튼을 누르면 다음 장으로 넘어가요 · <button class="btn small gray" onclick="fullView()">⛶ 크게 보기</button></div>`
     : `<div class="openbig"><div style="font-size:48px">📖</div><a class="btn" href="${esc(b.url)}" target="_blank" rel="noopener" style="text-decoration:none">책 펼쳐 읽기</a></div>`;
   document.getElementById('cErr').textContent='';
   openM('mRead'); loadCmts();
