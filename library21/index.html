@@ -18,7 +18,26 @@ header p{margin:6px 0 0;font-size:15px;opacity:.85}
 .btn.gray{background:#fff;color:var(--ink);box-shadow:0 3px 0 #d8c7a8}
 .btn.small{padding:6px 12px;font-size:13px}
 .bar .search{width:260px;max-width:100%;padding:10px 16px;border-radius:999px;border:2px solid #ead8b6;font:15px Pretendard}
-main{max-width:1100px;margin:0 auto;padding:0 12px 60px}
+.wrap{max-width:1280px;margin:0 auto;padding:0 12px 60px;display:grid;grid-template-columns:1fr 270px;gap:20px;align-items:start}
+main{min-width:0}
+aside{position:sticky;top:12px;display:flex;flex-direction:column;gap:14px}
+.rank{background:#fff;border:2px solid #f0e2c6;border-radius:16px;padding:14px 14px 10px;box-shadow:0 3px 0 #ead8b6}
+.rank h3{margin:0 0 8px;font-size:17px}
+.rank ol{list-style:none;margin:0;padding:0}
+.rank li{display:flex;align-items:center;gap:8px;padding:7px 4px;border-top:1px dashed #f0e2c6;cursor:pointer;font-size:14px}
+.rank li:first-child{border-top:0}
+.rank li:hover{background:#fff6e6;border-radius:8px}
+.rank .no{width:24px;height:24px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;background:#f3ead8}
+.rank li:nth-child(1) .no{background:#f6c64c}.rank li:nth-child(2) .no{background:#d9dde3}.rank li:nth-child(3) .no{background:#e8b48a}
+.rank .bt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank .bt small{display:block;font-size:12px;opacity:.65}
+.rank .cnt{font-weight:800;font-size:13px;white-space:nowrap}
+.rank .none{font-size:13px;opacity:.6;padding:6px 2px}
+.likebox{margin-top:14px;text-align:center;background:#fff;border:2px solid #f6d3d8;border-radius:16px;padding:14px}
+.likebox p{margin:0 0 10px;font-weight:700}
+.likebtn{background:#e0577a;box-shadow:0 3px 0 #a93a59;font-size:18px;padding:12px 26px}
+.likebtn.done{background:#fff;color:#e0577a;box-shadow:0 3px 0 #f6d3d8}
+@media(max-width:860px){.wrap{grid-template-columns:1fr}aside{position:static;order:-1;flex-direction:row;flex-wrap:wrap}.rank{flex:1;min-width:240px}}
 .shelf{position:relative;display:flex;flex-wrap:wrap;gap:28px 22px;justify-content:center;padding:26px 18px 0;margin-bottom:34px}
 .shelf::after{content:"";position:absolute;left:0;right:0;bottom:-18px;height:20px;background:linear-gradient(180deg,var(--wood),var(--wood2));border-radius:6px;box-shadow:0 8px 12px rgba(80,50,20,.25)}
 .book{width:150px;cursor:pointer;text-align:center;position:relative;z-index:1}
@@ -76,7 +95,13 @@ textarea{min-height:64px;resize:vertical}
   <input class="search" id="q" type="text" placeholder="🔍 제목이나 글쓴이 찾기" oninput="render()">
   <button class="btn gray" onclick="openAdmin()">🔑 선생님</button>
 </div>
+<div class="wrap">
 <main id="lib"><div class="empty">책을 불러오는 중이에요…</div></main>
+<aside>
+  <div class="rank"><h3>👀 많이 읽은 책</h3><ol id="rkView"></ol></div>
+  <div class="rank"><h3>❤️ 좋아요 많은 책</h3><ol id="rkLike"></ol></div>
+</aside>
+</div>
 
 <div class="modal" id="mAdd"><div class="box">
   <h2>📖 내 책 꽂기</h2>
@@ -99,6 +124,7 @@ textarea{min-height:64px;resize:vertical}
     <button class="btn gray small" onclick="closeM('mRead')">닫기 ✕</button>
   </div>
   <div id="rBody" style="margin-top:14px"></div>
+  <div class="likebox"><p>이 책이 마음에 드나요? 좋아요를 누르세요!</p><button class="btn likebtn" id="likeBtn" onclick="likeBook()">❤️ 좋아요 <span id="likeN">0</span></button></div>
   <div class="row" style="justify-content:space-between">
     <a id="rOpen" class="btn gray small" target="_blank" rel="noopener" style="text-decoration:none">새 창에서 크게 보기 ↗</a>
     <button class="btn small del" style="background:#c0392b" onclick="delBook()">이 책 빼기</button>
@@ -126,7 +152,7 @@ textarea{min-height:64px;resize:vertical}
 <script>
 const DB = "https://question-vote-6252e-default-rtdb.asia-southeast1.firebasedatabase.app";
 const ROOT = "lib21";
-let books={}, covers={}, views={}, cmts={}, cur=null, adminKey=null, coverData=null;
+let books={}, covers={}, views={}, likes={}, cmts={}, cur=null, adminKey=null, coverData=null;
 const COLORS=["#e8743b","#3e8ed0","#4caf7a","#9b6bd3","#e0577a","#d9a21b","#2fa6a0","#6c7fd8"];
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function rid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
@@ -138,8 +164,8 @@ async function api(path,method="GET",body){
 function color(id){let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]}
 async function load(){
   try{
-    const [b,c,v]=await Promise.all([api(`${ROOT}/books`),api(`${ROOT}/covers`),api(`${ROOT}/views`)]);
-    books=b||{}; covers=c||{}; views=v||{};
+    const [b,c,v,l]=await Promise.all([api(`${ROOT}/books`),api(`${ROOT}/covers`),api(`${ROOT}/views`),api(`${ROOT}/likes`)]);
+    books=b||{}; covers=c||{}; views=v||{}; likes=l||{};
   }catch(e){document.getElementById('lib').innerHTML='<div class="empty">책장을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>';return}
   render();
 }
@@ -148,7 +174,13 @@ function coverHtml(id,b){
   const src=covers[id]||coverUrl(b.url);
   return `<div class="cover" style="background:${color(id)}" data-gen="${esc(gen)}">${src?`<img loading="lazy" src="${esc(src)}" alt="" onerror="coverFail(this)">`:gen}</div>`;
 }
+function rankList(el,map,unit){
+  const list=Object.entries(books).map(([id,b])=>[id,b,Number(map[id]||0)]).filter(x=>x[2]>0).sort((a,b)=>b[2]-a[2]||(a[1].at||0)-(b[1].at||0)).slice(0,5);
+  document.getElementById(el).innerHTML=list.length?list.map(([id,b,n],i)=>`<li onclick="openBook('${id}')"><span class="no">${i+1}</span><span class="bt">${esc(b.title)}<small>글 · ${esc(b.author)}</small></span><span class="cnt">${unit} ${n}</span></li>`).join(''):'<li class="none" style="cursor:default">아직 없어요</li>';
+}
+function renderRanks(){rankList('rkView',views,'👀');rankList('rkLike',likes,'❤️')}
 function render(){
+  renderRanks();
   const q=document.getElementById('q').value.trim();
   const list=Object.entries(books).filter(([id,b])=>!q||b.title.includes(q)||b.author.includes(q)).sort((a,b)=>(a[1].at||0)-(b[1].at||0));
   const el=document.getElementById('lib');
@@ -160,7 +192,7 @@ function render(){
       <div class="book" onclick="openBook('${id}')">
         <div class="stand">${coverHtml(id,b)}</div>
         <div class="legs"></div>
-        <div class="meta"><div class="t">${esc(b.title)}</div><div class="a">글 · ${esc(b.author)}</div><span class="views">👀 조회 ${Number(views[id]||0)}</span></div>
+        <div class="meta"><div class="t">${esc(b.title)}</div><div class="a">글 · ${esc(b.author)}</div><span class="views">👀 ${Number(views[id]||0)} · ❤️ ${Number(likes[id]||0)}</span></div>
       </div>`).join('')+'</div>';
   }
   el.innerHTML=html;
@@ -201,9 +233,17 @@ async function openBook(id){
   document.getElementById('rBody').innerHTML = e ? `<div class="viewer" id="viewer"><iframe src="${esc(e)}" allowfullscreen allow="fullscreen"></iframe></div><div class="pagehint">책 아래의 <b>›</b> 버튼을 누르면 다음 장으로 넘어가요 · <button class="btn small gray" onclick="fullView()">⛶ 크게 보기</button></div>`
     : `<div class="openbig"><div style="font-size:48px">📖</div><a class="btn" href="${esc(b.url)}" target="_blank" rel="noopener" style="text-decoration:none">책 펼쳐 읽기</a></div>`;
   document.getElementById('cErr').textContent='';
-  openM('mRead'); loadCmts();
+  openM('mRead'); showLike(); loadCmts();
   const k='lib21v_'+id; let seen=false; try{seen=sessionStorage.getItem(k)}catch(_){}
   if(!seen){ try{ const n=await api(`${ROOT}/views/${id}`,'PUT',{".sv":{"increment":1}}); views[id]=n; try{sessionStorage.setItem(k,'1')}catch(_){} render(); }catch(_){} }
+}
+function likeKey(id){return 'lib21l_'+id}
+function liked(id){try{return !!localStorage.getItem(likeKey(id))}catch(_){return false}}
+function showLike(){const b=document.getElementById('likeBtn');document.getElementById('likeN').textContent=Number(likes[cur]||0);const d=liked(cur);b.classList.toggle('done',d);b.firstChild.textContent=d?'💖 좋아요 누름 ':'❤️ 좋아요 '}
+async function likeBook(){
+  const id=cur; if(!id||liked(id)) return;
+  try{ const n=await api(`${ROOT}/likes/${id}`,'PUT',{".sv":{"increment":1}}); likes[id]=n; try{localStorage.setItem(likeKey(id),'1')}catch(_){} if(cur===id) showLike(); render(); }
+  catch(e){ alert('좋아요를 누르지 못했어요. 잠시 뒤 다시 해 주세요.') }
 }
 async function loadCmts(){
   const id=cur; const box=document.getElementById('rCmts');
@@ -231,7 +271,7 @@ async function delBook(){
   if(!adminKey||!cur) return; const b=books[cur];
   if(!confirm(`「${b.title}」을 책장에서 뺄까요? 댓글과 조회수도 함께 지워져요.`)) return;
   const id=cur;
-  try{ await api(ROOT,'PATCH',{[`books/${id}`]:null,[`covers/${id}`]:null,[`views/${id}`]:null,[`comments/${id}`]:null,[`proof/${id}`]:adminKey}); closeM('mRead'); load(); }
+  try{ await api(ROOT,'PATCH',{[`books/${id}`]:null,[`covers/${id}`]:null,[`views/${id}`]:null,[`likes/${id}`]:null,[`comments/${id}`]:null,[`proof/${id}`]:adminKey}); closeM('mRead'); load(); }
   catch(e){ alert('지우지 못했어요.') }
 }
 async function delCmt(cid){
